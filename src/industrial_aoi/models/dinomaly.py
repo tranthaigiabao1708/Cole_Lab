@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from typing import Sequence
 
 import torch
@@ -75,6 +76,15 @@ class _TimmDINOv2Encoder(nn.Module):
 
     def __init__(self, model_name: str, fallback_name: str, pretrained: bool = True) -> None:
         super().__init__()
+        if pretrained:
+            os.environ["HF_HUB_OFFLINE"] = "0"
+            os.environ["TRANSFORMERS_OFFLINE"] = "0"
+            try:
+                import huggingface_hub.constants as hf_c
+
+                hf_c.HF_HUB_OFFLINE = False
+            except Exception:
+                pass
         import timm
 
         try:
@@ -127,20 +137,30 @@ class DinomalyModel(nn.Module):
         bottleneck_dropout: float = 0.3,
         blur_sigma: float = 4.0,
         topk_score_ratio: float = 0.01,
+        backend_preference: str | None = None,
     ) -> None:
         super().__init__()
         self.layer_indices = (2, 3, 4, 5, 6, 7, 8, 9)
         self.blur_sigma = blur_sigma
         self.topk_score_ratio = topk_score_ratio
 
-        try:
-            import timm  # noqa: F401
-
-            self.encoder: nn.Module = _TimmDINOv2Encoder(encoder_name, fallback_encoder_name, pretrained=pretrained)
-            self.using_fallback_encoder = False
-        except Exception:
+        if backend_preference == "fallback":
             self.encoder = _PurePyTorchPatch14Encoder(embed_dim=384, depth=10, num_heads=6, patch_size=14)
             self.using_fallback_encoder = True
+        else:
+            try:
+                import timm  # noqa: F401
+
+                self.encoder = _TimmDINOv2Encoder(encoder_name, fallback_encoder_name, pretrained=pretrained)
+                self.using_fallback_encoder = False
+            except Exception as exc:
+                if pretrained:
+                    raise RuntimeError(
+                        f"Failed to load pretrained DINOv2 encoder ({encoder_name}). "
+                        f"Check internet/HF_HUB_OFFLINE=0 instead of silently using random weights: {exc}"
+                    ) from exc
+                self.encoder = _PurePyTorchPatch14Encoder(embed_dim=384, depth=10, num_heads=6, patch_size=14)
+                self.using_fallback_encoder = True
 
         dim = int(self.encoder.embed_dim)
         num_heads = 12 if dim % 12 == 0 else 6

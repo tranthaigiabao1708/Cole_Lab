@@ -111,6 +111,32 @@ def load_checkpoint_bundle(
         "convnext_small_multiscale_roi",
     }:
         kw["pretrained"] = False
+    # Auto-detect exact saved encoder backend from state_dict keys so checkpoints never break across timm/torchvision
+    sd_keys = set(payload["state_dict"].keys())
+    if meta.architecture in {"unetpp", "unetpp_convnext_small"}:
+        if any(k.startswith("encoder.timm_enc.") for k in sd_keys):
+            kw["backend_preference"] = "timm"
+        elif "encoder.s0.0.0.weight" in sd_keys:
+            kw["backend_preference"] = "torchvision"
+        else:
+            kw["backend_preference"] = "fallback"
+    elif meta.architecture in {"dinomaly", "dinomaly_dinov2_vitb14_unified"}:
+        kw["backend_preference"] = "timm" if any(k.startswith("encoder.vit.") for k in sd_keys) else "fallback"
+    elif meta.architecture in {"patchcore", "patchcore_wrn50_2"}:
+        if any(k.startswith("_timm_enc.") for k in sd_keys):
+            kw["backend_preference"] = "timm"
+        elif any(k.startswith("stem.") for k in sd_keys):
+            kw["backend_preference"] = "torchvision"
+        else:
+            kw["backend_preference"] = "fallback"
+    elif meta.architecture in {"stage2", "convnext_small_multiscale_roi"}:
+        if any(k.startswith("net.features.") for k in sd_keys):
+            kw["backend_preference"] = "torchvision"
+        elif any(k.startswith("net.stem.") for k in sd_keys):
+            kw["backend_preference"] = "timm"
+        else:
+            kw["backend_preference"] = "fallback"
+
     model = build_model(meta.architecture, kw)
     model.load_state_dict(payload["state_dict"], strict=True)
     model.to(device).eval()

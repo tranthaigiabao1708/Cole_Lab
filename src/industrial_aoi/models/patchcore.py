@@ -37,16 +37,22 @@ class PatchCoreModel(nn.Module):
         k_neighbors: int = 9,
         proj_dim: int = 128,
         blur_sigma: float = 4.0,
+        backend_preference: str | None = None,
     ) -> None:
         super().__init__()
         self.using_fallback_backbone = False
-        try:
-            import timm
 
-            self._timm_enc = timm.create_model("wide_resnet50_2", pretrained=pretrained, features_only=True, out_indices=(2, 3))
-            self._backend = "timm"
-            feat_dim = sum(self._timm_enc.feature_info.channels())
-        except Exception:
+        def _init_timm() -> int | None:
+            try:
+                import timm
+
+                self._timm_enc = timm.create_model("wide_resnet50_2", pretrained=pretrained, features_only=True, out_indices=(2, 3))
+                self._backend = "timm"
+                return sum(self._timm_enc.feature_info.channels())
+            except Exception:
+                return None
+
+        def _init_torchvision() -> int | None:
             try:
                 from torchvision import models
 
@@ -57,18 +63,32 @@ class PatchCoreModel(nn.Module):
                 self.layer2 = backbone.layer2
                 self.layer3 = backbone.layer3
                 self._backend = "torchvision"
-                feat_dim = 1536
+                return 1536
             except Exception:
-                # Pure PyTorch multi-scale conv fallback strictly for offline unit tests
-                self.using_fallback_backbone = True
-                self._backend = "fallback"
-                self.fb_s2 = nn.Sequential(
-                    nn.Conv2d(3, 64, 3, stride=2, padding=1), nn.ReLU(inplace=True),
-                    nn.Conv2d(64, 128, 3, stride=2, padding=1), nn.ReLU(inplace=True),
-                    nn.Conv2d(128, 128, 3, stride=2, padding=1), nn.ReLU(inplace=True),
-                )
-                self.fb_s3 = nn.Sequential(nn.Conv2d(128, 256, 3, stride=2, padding=1), nn.ReLU(inplace=True))
-                feat_dim = 384
+                return None
+
+        def _init_fallback() -> int:
+            self.using_fallback_backbone = True
+            self._backend = "fallback"
+            self.fb_s2 = nn.Sequential(
+                nn.Conv2d(3, 64, 3, stride=2, padding=1), nn.ReLU(inplace=True),
+                nn.Conv2d(64, 128, 3, stride=2, padding=1), nn.ReLU(inplace=True),
+                nn.Conv2d(128, 128, 3, stride=2, padding=1), nn.ReLU(inplace=True),
+            )
+            self.fb_s3 = nn.Sequential(nn.Conv2d(128, 256, 3, stride=2, padding=1), nn.ReLU(inplace=True))
+            return 384
+
+        feat_dim: int | None = None
+        if backend_preference == "torchvision":
+            feat_dim = _init_torchvision()
+        elif backend_preference == "fallback":
+            feat_dim = _init_fallback()
+        elif backend_preference == "timm":
+            feat_dim = _init_timm() or _init_torchvision()
+        else:
+            feat_dim = _init_timm() or _init_torchvision()
+        if feat_dim is None:
+            feat_dim = _init_fallback()
 
         for p in self.parameters():
             p.requires_grad = False

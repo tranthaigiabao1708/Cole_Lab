@@ -26,16 +26,27 @@ class _ConvBlock(nn.Module):
 class _MultiScaleEncoder(nn.Module):
     """4-stage pyramid encoder preferring ConvNeXt-Small (timm or torchvision)."""
 
-    def __init__(self, encoder_name: str = "convnext_small.fb_in22k_ft_in1k", pretrained: bool = True) -> None:
+    def __init__(
+        self,
+        encoder_name: str = "convnext_small.fb_in22k_ft_in1k",
+        pretrained: bool = True,
+        backend_preference: str | None = None,
+    ) -> None:
         super().__init__()
         self._mode = "torchvision_convnext"
-        try:
-            import timm
 
-            self.timm_enc = timm.create_model(encoder_name, pretrained=pretrained, features_only=True, out_indices=(0, 1, 2, 3))
-            self.channels = list(self.timm_enc.feature_info.channels())
-            self._mode = "timm"
-        except Exception:
+        def _init_timm() -> bool:
+            try:
+                import timm
+
+                self.timm_enc = timm.create_model(encoder_name, pretrained=pretrained, features_only=True, out_indices=(0, 1, 2, 3))
+                self.channels = list(self.timm_enc.feature_info.channels())
+                self._mode = "timm"
+                return True
+            except Exception:
+                return False
+
+        def _init_torchvision() -> bool:
             try:
                 from torchvision import models
 
@@ -46,16 +57,34 @@ class _MultiScaleEncoder(nn.Module):
                 self.s2 = nn.Sequential(base.features[4], base.features[5])
                 self.s3 = nn.Sequential(base.features[6], base.features[7])
                 self.channels = [96, 192, 384, 768]
+                self._mode = "torchvision_convnext"
+                return True
             except Exception:
-                # Pure PyTorch 4-stage pyramid fallback strictly for offline unit tests
-                self._mode = "fallback"
-                self.s0 = nn.Sequential(
-                    nn.Conv2d(3, 32, 4, stride=4), nn.BatchNorm2d(32), nn.GELU(),
-                )
-                self.s1 = nn.Sequential(nn.Conv2d(32, 64, 3, stride=2, padding=1), nn.BatchNorm2d(64), nn.GELU())
-                self.s2 = nn.Sequential(nn.Conv2d(64, 128, 3, stride=2, padding=1), nn.BatchNorm2d(128), nn.GELU())
-                self.s3 = nn.Sequential(nn.Conv2d(128, 256, 3, stride=2, padding=1), nn.BatchNorm2d(256), nn.GELU())
-                self.channels = [32, 64, 128, 256]
+                return False
+
+        def _init_fallback() -> None:
+            self._mode = "fallback"
+            self.s0 = nn.Sequential(
+                nn.Conv2d(3, 32, 4, stride=4), nn.BatchNorm2d(32), nn.GELU(),
+            )
+            self.s1 = nn.Sequential(nn.Conv2d(32, 64, 3, stride=2, padding=1), nn.BatchNorm2d(64), nn.GELU())
+            self.s2 = nn.Sequential(nn.Conv2d(64, 128, 3, stride=2, padding=1), nn.BatchNorm2d(128), nn.GELU())
+            self.s3 = nn.Sequential(nn.Conv2d(128, 256, 3, stride=2, padding=1), nn.BatchNorm2d(256), nn.GELU())
+            self.channels = [32, 64, 128, 256]
+
+        if backend_preference == "torchvision":
+            if not _init_torchvision():
+                _init_fallback()
+        elif backend_preference == "fallback":
+            _init_fallback()
+        elif backend_preference == "timm":
+            if not _init_timm():
+                if not _init_torchvision():
+                    _init_fallback()
+        else:
+            if not _init_timm():
+                if not _init_torchvision():
+                    _init_fallback()
 
     def forward(self, x: torch.Tensor) -> list[torch.Tensor]:
         if self._mode == "timm":
@@ -101,9 +130,12 @@ class UNetPlusPlusModel(nn.Module):
         pretrained: bool = True,
         decoder_channels: tuple[int, int, int] = (256, 128, 64),
         topk_score_ratio: float = 0.005,
+        backend_preference: str | None = None,
     ) -> None:
         super().__init__()
-        self.encoder = _MultiScaleEncoder(encoder_name=encoder_name, pretrained=pretrained)
+        self.encoder = _MultiScaleEncoder(
+            encoder_name=encoder_name, pretrained=pretrained, backend_preference=backend_preference
+        )
         c0, c1, c2, c3 = self.encoder.channels
         d2, d1, d0 = decoder_channels
         self.topk_score_ratio = topk_score_ratio

@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+
+# Cole Lab containers may default HF_HUB_OFFLINE=1 even with open internet; allow pretrained timm downloads
+os.environ["HF_HUB_OFFLINE"] = "0"
+os.environ["TRANSFORMERS_OFFLINE"] = "0"
 
 import torch
 from torch.utils.data import DataLoader

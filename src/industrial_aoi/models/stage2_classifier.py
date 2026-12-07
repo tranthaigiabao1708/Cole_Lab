@@ -17,6 +17,7 @@ class Stage2ROIClassifier(nn.Module):
         backbone_name: str = "convnext_small.fb_in22k_ft_in1k",
         pretrained: bool = True,
         in_chans: int = 6,
+        backend_preference: str | None = None,
     ) -> None:
         super().__init__()
         self.num_classes = num_classes
@@ -24,16 +25,21 @@ class Stage2ROIClassifier(nn.Module):
         self.register_buffer("temperature", torch.tensor(1.0))
         self.register_buffer("unknown_reject_tau", torch.tensor(0.55))
 
-        try:
-            import timm
+        def _init_timm() -> bool:
+            try:
+                import timm
 
-            self.net = timm.create_model(
-                backbone_name,
-                pretrained=pretrained,
-                in_chans=in_chans,
-                num_classes=num_classes,
-            )
-        except Exception:
+                self.net = timm.create_model(
+                    backbone_name,
+                    pretrained=pretrained,
+                    in_chans=in_chans,
+                    num_classes=num_classes,
+                )
+                return True
+            except Exception:
+                return False
+
+        def _init_torchvision() -> bool:
             try:
                 from torchvision import models
 
@@ -58,16 +64,33 @@ class Stage2ROIClassifier(nn.Module):
                 in_feat = net.classifier[2].in_features
                 net.classifier[2] = nn.Linear(in_feat, num_classes)
                 self.net = net
+                return True
             except Exception:
-                # Pure PyTorch 6-channel conv classifier fallback strictly for offline unit tests
-                self.net = nn.Sequential(
-                    nn.Conv2d(in_chans, 32, 3, stride=2, padding=1), nn.BatchNorm2d(32), nn.GELU(),
-                    nn.Conv2d(32, 64, 3, stride=2, padding=1), nn.BatchNorm2d(64), nn.GELU(),
-                    nn.Conv2d(64, 128, 3, stride=2, padding=1), nn.BatchNorm2d(128), nn.GELU(),
-                    nn.AdaptiveAvgPool2d(1),
-                    nn.Flatten(),
-                    nn.Linear(128, num_classes),
-                )
+                return False
+
+        def _init_fallback() -> None:
+            self.net = nn.Sequential(
+                nn.Conv2d(in_chans, 32, 3, stride=2, padding=1), nn.BatchNorm2d(32), nn.GELU(),
+                nn.Conv2d(32, 64, 3, stride=2, padding=1), nn.BatchNorm2d(64), nn.GELU(),
+                nn.Conv2d(64, 128, 3, stride=2, padding=1), nn.BatchNorm2d(128), nn.GELU(),
+                nn.AdaptiveAvgPool2d(1),
+                nn.Flatten(),
+                nn.Linear(128, num_classes),
+            )
+
+        if backend_preference == "torchvision":
+            if not _init_torchvision():
+                _init_fallback()
+        elif backend_preference == "fallback":
+            _init_fallback()
+        elif backend_preference == "timm":
+            if not _init_timm():
+                if not _init_torchvision():
+                    _init_fallback()
+        else:
+            if not _init_timm():
+                if not _init_torchvision():
+                    _init_fallback()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
