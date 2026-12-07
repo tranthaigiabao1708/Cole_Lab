@@ -167,6 +167,7 @@ def audit_and_build_visa_split(
                 try:
                     with Image.open(img_path) as pil_im:
                         rgb = np.array(pil_im.convert("RGB"))
+                gray_64 = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
                 except Exception as exc:
                     corrupted_files.append(f"{img_path}: {exc}")
                     continue
@@ -215,6 +216,7 @@ def audit_and_build_visa_split(
                         "image_sha256": sha,
                         "phash_int": ph,
                         "phash_hex": f"{ph:016x}",
+                        "gray_64": gray_64,
                         "descriptor": desc,
                         "width": w,
                         "height": h,
@@ -256,18 +258,24 @@ def audit_and_build_visa_split(
         sim_mat = descs @ descs.T
         n_b = len(indices)
         for i in range(n_b):
-            ph_i = raw_items[indices[i]]["phash_int"]
-            lbl_i = raw_items[indices[i]]["label"]
+            gi = indices[i]
+            ph_i = raw_items[gi]["phash_int"]
+            lbl_i = raw_items[gi]["label"]
+            g64_i = raw_items[gi]["gray_64"]
             for j in range(i + 1, n_b):
-                hd = hamming_distance_u64(ph_i, raw_items[indices[j]]["phash_int"])
+                gj = indices[j]
+                hd = hamming_distance_u64(ph_i, raw_items[gj]["phash_int"])
                 sim = float(sim_mat[i, j])
                 if hd <= phash_hamming_threshold:
                     phash_dup_pairs += 1
                 if sim >= embedding_cosine_threshold:
                     embed_dup_pairs += 1
-                # Group only when BOTH exact pHash match (Hamming == 0) AND near-identical embedding (>=0.9995) AND same label
-                if hd == 0 and sim >= 0.9995 and lbl_i == raw_items[indices[j]]["label"]:
-                    uf.union(i, j)
+                # Group only exact pixel-aligned near-identical re-saves (same label + pHash==0 + L1<1.5/255)
+                # so distinct physical PCBs of the same SKU are NEVER transitively collapsed!
+                if hd == 0 and lbl_i == raw_items[gj]["label"]:
+                    l1_diff = float(np.mean(np.abs(g64_i - raw_items[gj]["gray_64"])))
+                    if l1_diff < 1.5:
+                        uf.union(i, j)
 
         for local_i, global_i in enumerate(indices):
             root_id = uf.find(local_i)
