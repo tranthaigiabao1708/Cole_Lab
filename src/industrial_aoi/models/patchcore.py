@@ -115,16 +115,22 @@ class PatchCoreModel(nn.Module):
         return patches, (gh, gw)
 
     @torch.no_grad()
-    def fit_memory_bank(self, dataloader: Any, device: torch.device, max_samples_before_coreset: int = 250000) -> dict[str, Any]:
+    def fit_memory_bank(self, dataloader: Any, device: torch.device, max_samples_before_coreset: int = 120000) -> dict[str, Any]:
         self.to(device).eval()
         all_chunks: list[torch.Tensor] = []
         total_patches = 0
+        n_batches = max(1, len(dataloader)) if hasattr(dataloader, "__len__") else 200
+        per_batch_cap = max(512, (max_samples_before_coreset // n_batches) + 1)
+
         for batch in dataloader:
             imgs = batch["image"].to(device, non_blocking=True)
             patches, _ = self.extract_patch_features(imgs)
-            flat = patches.reshape(-1, patches.shape[-1]).float().cpu()
-            all_chunks.append(flat)
-            total_patches += flat.shape[0]
+            flat = patches.reshape(-1, patches.shape[-1]).float()
+            total_patches += int(flat.shape[0])
+            if flat.shape[0] > per_batch_cap:
+                idx = torch.randperm(flat.shape[0], device=flat.device)[:per_batch_cap]
+                flat = flat[idx]
+            all_chunks.append(flat.cpu())
 
         bank_full = torch.cat(all_chunks, dim=0)
         if bank_full.shape[0] > max_samples_before_coreset:
