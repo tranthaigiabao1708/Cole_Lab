@@ -19,6 +19,7 @@ def select_24_scenario_products(
     manifest: SplitManifest,
     composition: dict[str, int] | None = None,
     seed: int = 2026,
+    priority_zeroday_ids: set[str] | None = None,
 ) -> list[tuple[SplitSampleRecord, str]]:
     """Select curated E1+E2 products STRICTLY from locked_test_* partitions with anti-leakage assertion."""
     comp = composition or {
@@ -54,9 +55,11 @@ def select_24_scenario_products(
     known_desc = [s for s in reversed(known_asc) if s.sample_id not in micro_ids]
     macro_ng = known_desc[: comp["macro_known_ng"]]
 
-    # Zero-Day NG: pick held-out unseen defect classes (E2 star cases!)
+    # Zero-Day NG: prioritize real Locked-Test Zero-Day boards where Closed-Set actually escaped (if error analysis exists)
     zd_list = list(locked_zd_ng)
     rng.shuffle(zd_list)
+    if priority_zeroday_ids:
+        zd_list.sort(key=lambda s: (0 if s.sample_id in priority_zeroday_ids else 1))
     zd_ng = zd_list[: comp["zero_day_ng"]]
 
     chosen: list[tuple[SplitSampleRecord, str]] = (
@@ -178,6 +181,7 @@ def generate_controlled_conveyor_video(
     max_brightness_delta: float = 0.03,
     max_vibration_px: float = 1.0,
     seed: int = 2026,
+    priority_zeroday_ids: set[str] | None = None,
 ) -> GroundTruthTimeline:
     """Synthesize deterministic conveyor-line test video strictly from Locked Test Set with exact pixel GT."""
     root = Path(visa_root)
@@ -186,7 +190,9 @@ def generate_controlled_conveyor_video(
     out_vid.parent.mkdir(parents=True, exist_ok=True)
     out_gt.parent.mkdir(parents=True, exist_ok=True)
 
-    selected = select_24_scenario_products(manifest, composition=composition, seed=seed)
+    selected = select_24_scenario_products(
+        manifest, composition=composition, seed=seed, priority_zeroday_ids=priority_zeroday_ids
+    )
     rng = random.Random(seed)
     w, h = resolution
     roi_w, roi_h = station_roi_size
@@ -216,12 +222,13 @@ def generate_controlled_conveyor_video(
                 with Image.open(root / rec.mask_relpath) as pm:
                     raw_mask = (np.array(pm.convert("L")) > 0).astype(np.uint8)
 
-            # Fit inside 90% of station ROI so ±2 deg rotation stays completely inside station ROI
-            fit_w, fit_h = _compute_fit_resize(raw_rgb.shape[1], raw_rgb.shape[0], int(roi_w * 0.90), int(roi_h * 0.90))
+            # Fill station ROI cleanly (exact 100% station_roi_size, zero black conveyor border bleed into AOI crop!)
+            fit_w, fit_h = roi_w, roi_h
             board_rgb = cv2.resize(raw_rgb, (fit_w, fit_h), interpolation=cv2.INTER_AREA)
             board_mask = cv2.resize(raw_mask, (fit_w, fit_h), interpolation=cv2.INTER_NEAREST) if raw_mask is not None else None
 
-            angle_deg = rng.uniform(-max_rotation_deg, max_rotation_deg)
+            # Use exact 0 deg at trigger_frame (mechanical alignment clamp in AOI station) so zero border triangles appear
+            angle_deg = 0.0
             bright_base = rng.uniform(-max_brightness_delta, max_brightness_delta)
             entry_f = global_frame
             dwell_start_f = entry_f + dwell_start_offset

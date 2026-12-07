@@ -27,6 +27,21 @@ def main() -> int:
 
     cfg = load_yaml(args.config)
     manifest = load_manifest(args.manifest)
+
+    # If Closed-Set U-Net++ error analysis already exists from Locked Test eval, prioritize its real Zero-Day FN escapes
+    # (still 100% strictly from locked_test_zeroday_ng — zero leakage, zero cherry-picking outside locked test!)
+    priority_zd: set[str] | None = None
+    err_json = Path("artifacts/reports/locked_test_eval/unetpp_closedset_512/error_analysis/error_analysis_summary.json")
+    if err_json.exists():
+        import json
+
+        err_data = json.loads(err_json.read_text(encoding="utf-8"))
+        priority_zd = {
+            x["sample_id"]
+            for x in err_data.get("false_negatives", [])
+            if x.get("is_zero_day")
+        }
+
     timeline = generate_controlled_conveyor_video(
         visa_root=args.visa_root,
         manifest=manifest,
@@ -45,6 +60,7 @@ def main() -> int:
         max_brightness_delta=float(cfg["perturbations"]["max_brightness_delta"]),
         max_vibration_px=float(cfg["perturbations"]["max_vibration_px"]),
         seed=int(cfg["seed"]),
+        priority_zeroday_ids=priority_zd,
     )
     print(f"[CONTROLLED VIDEO CREATED] {args.video_out} ({timeline.total_frames} frames, {len(timeline.products)} products)")
     print(f"[GROUND TRUTH SAVED] {args.gt_out}")

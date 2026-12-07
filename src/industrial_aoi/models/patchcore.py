@@ -195,6 +195,11 @@ class PatchCoreModel(nn.Module):
         try:
             import faiss  # type: ignore
 
+            # Only use Faiss when GPU resources exist or when running on CPU;
+            # on CUDA without faiss-gpu, PyTorch chunked torch.cdist on GPU is >100x faster than faiss-cpu!
+            if self.memory_bank.is_cuda and not hasattr(faiss, "StandardGpuResources"):
+                self._faiss_index = None
+                return
             dim = self.memory_bank.shape[1]
             index = faiss.IndexFlatL2(dim)
             if self.memory_bank.is_cuda and hasattr(faiss, "StandardGpuResources"):
