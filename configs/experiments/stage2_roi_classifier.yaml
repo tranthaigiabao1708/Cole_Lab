@@ -1,0 +1,14 @@
+experiment_name: "stage2_roi_classifier"
+architecture: "convnext_small_multiscale_roi"
+paradigm: "calibrated_roi_defect_classifier"
+backbone_name: "convnext_small.fb_in22k_ft_in1k"
+roi_size: 224
+context_scale: 2.0
+training:
+  epochs: 40
+  lr_head: 0.0003
+  lr_backbone: 0.00005
+  weight_decay: 0.01
+  focal_gamma: 2.0
+  label_smoothing: 0.05
+  early_stop_patience: 10

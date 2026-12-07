@@ -1,19 +1,29 @@
 # Python
 __pycache__/
-*.pyc
-.venv/
+*.py[cod]
+*$py.class
 .pytest_cache/
 *.egg-info/
+.venv/
+venv/
 
-# Node
-node_modules/
-dist/
+# Large datasets, checkpoints, generated videos & run logs
+datasets/
+artifacts/checkpoints/
+artifacts/runs/
+artifacts/videos/*.mp4
+artifacts/exports/
+*.pt
+*.pth
+*.tar
+*.tar.gz
+*.zip
 
-# Runtime data (DB, storage, workspaces)
-var/
+# Jupyter
+.ipynb_checkpoints/
 
-# OS / editor
+# Frontend
+app/frontend/node_modules/
+app/frontend/dist/
 .DS_Store
 Thumbs.db
-.vscode/
-.idea/

@@ -1,0 +1,26 @@
+experiment_name: "e1_dinomaly_resolution_ladder"
+architecture: "dinomaly_dinov2_vitb14_unified"
+paradigm: "open_set_anomaly_localization"
+encoder_name: "vit_base_patch14_reg4_dinov2.lvd142m"
+fallback_encoder_name: "vit_base_patch14_dinov2.lvd142m"
+resolutions:
+  - { tag: "L1_224", resize: 256, crop: 224 }
+  - { tag: "L2_392", resize: 448, crop: 392 }
+  - { tag: "L3_518", resize: 560, crop: 518 }
+  - { tag: "L4_784", resize: 840, crop: 784 }
+training:
+  total_iters: 10000
+  eval_every_iters: 1000
+  warmup_iters: 100
+  lr: 0.002
+  weight_decay: 0.0001
+  bottleneck_dropout: 0.3
+  hard_mining_p_start: 0.1
+  hard_mining_p_end: 0.9
+  decoder_depth: 8
+  augmentation:
+    brightness: 0.06
+    contrast: 0.06
+    rotation_deg: 2.0
+    translate_frac: 0.015
+    noise_std: 0.01

@@ -1,0 +1,22 @@
+video_id: "controlled_conveyor_24units_v1"
+video_category: "CONTROLLED_CONVEYOR_HELD_OUT_REAL_TEST_IMAGES"
+resolution: [1920, 1080]
+fps: 30
+frames_per_product: 90
+dwell_start_offset: 27
+trigger_offset: 45
+dwell_end_offset: 63
+station_roi_size: [960, 720]
+belt_color_rgb: [26, 30, 36]
+crf: 16
+seed: 2026
+perturbations:
+  max_rotation_deg: 2.0
+  max_brightness_delta: 0.03
+  max_vibration_px: 1.0
+composition:
+  clean_ok: 8
+  hard_ok: 3
+  macro_known_ng: 4
+  micro_known_ng: 5
+  zero_day_ng: 4

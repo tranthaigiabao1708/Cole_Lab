@@ -1,0 +1,58 @@
+project:
+  name: "Industrial Visual Defect Detection x Web Lab"
+  station_id: "AOI-PCBA-01"
+  seed: 42
+
+paths:
+  datasets_root: "datasets"
+  visa_root: "datasets/VisA"
+  mmviad_root: "datasets/MMVIAD"
+  artifacts_root: "artifacts"
+  env_dir: "artifacts/env"
+  manifests_dir: "artifacts/manifests"
+  checkpoints_dir: "artifacts/checkpoints"
+  runs_dir: "artifacts/runs"
+  reports_dir: "artifacts/reports"
+  videos_dir: "artifacts/videos"
+  exports_dir: "artifacts/exports"
+
+sources:
+  visa:
+    name: "VisA — PCBA Subset (pcb1, pcb2, pcb3, pcb4)"
+    official_repo: "https://github.com/amazon-science/spot-diff"
+    download_url: "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar"
+    license: "CC BY 4.0 (AWS Open Data Registry)"
+    citation: "Zou et al., SPot-the-Difference Self-Supervised Pre-training for Anomaly Detection and Segmentation, ECCV 2022."
+    categories: ["pcb1", "pcb2", "pcb3", "pcb4"]
+  mmviad:
+    name: "MMVIAD — Multi-view Multi-task Video Industrial Anomaly Detection"
+    official_repo: "https://github.com/Georgekeepmoving/MMVIAD"
+    paper_id: "arXiv:2605.10833"
+    license: "CC BY 4.0"
+    citation: "Zhao et al., MMVIAD: Multi-view Multi-task Video Understanding for Industrial Anomaly Detection, 2026."
+    note: "Simulated 3D multi-view 120-deg industrial inspection clips used strictly for OOD Video Stress Test."
+
+split_policy:
+  val_ok_per_board: 100
+  locked_test_ok_per_board: 100
+  # Designated Zero-Day Held-Out defect keywords per board (100% excluded from Train & Val of Closed-Set!)
+  zero_day_defect_keywords:
+    pcb1: ["melt"]
+    pcb2: ["melt"]
+    pcb3: ["melt"]
+    pcb4: ["burnt", "extra"]
+  known_ng_train_ratio: 0.55
+  known_ng_val_ratio: 0.18
+  known_ng_test_ratio: 0.27
+  phash_hamming_threshold: 4
+  embedding_cosine_threshold: 0.985
+  size_buckets:
+    micro_max: 0.001
+    small_max: 0.005
+    medium_max: 0.02
+
+calibration_policy:
+  target_val_recall: 0.98
+  fn_cost_weight: 20.0
+  fp_cost_weight: 1.0
+  stage2_unknown_quantile: 0.05

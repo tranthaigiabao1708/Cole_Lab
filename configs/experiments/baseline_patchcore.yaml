@@ -1,0 +1,8 @@
+experiment_name: "baseline_patchcore"
+architecture: "patchcore_wrn50_2"
+paradigm: "open_set_anomaly_localization"
+backbone_name: "wide_resnet50_2"
+resolutions: [256, 512]
+coreset_ratio: 0.10
+k_neighbors: 9
+modes: ["per_board", "unified"]

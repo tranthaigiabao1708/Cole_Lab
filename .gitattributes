@@ -1,6 +1,4 @@
 * text=auto eol=lf
-*.xlsx binary
-*.png binary
-*.jpg binary
-*.onnx binary
-
+*.sh text eol=lf
+*.py text eol=lf
+*.ipynb text eol=lf

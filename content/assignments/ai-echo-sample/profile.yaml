@@ -1,3 +1,0 @@
-comparison: exact
-pass_threshold: 0.8
-timeout_per_case_s: 5

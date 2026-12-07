@@ -1,0 +1,10 @@
+experiment_name: "baseline_efficientad"
+architecture: "efficientad_m"
+paradigm: "open_set_anomaly_localization"
+input_resolution: 512
+out_channels: 384
+training:
+  total_iters: 25000
+  eval_every_iters: 2500
+  lr: 0.0001
+  weight_decay: 0.00001
