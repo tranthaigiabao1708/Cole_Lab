@@ -167,7 +167,7 @@ def audit_and_build_visa_split(
                 try:
                     with Image.open(img_path) as pil_im:
                         rgb = np.array(pil_im.convert("RGB"))
-                gray_64 = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
+                    gray_64 = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
                 except Exception as exc:
                     corrupted_files.append(f"{img_path}: {exc}")
                     continue
