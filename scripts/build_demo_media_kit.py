@@ -612,18 +612,18 @@ def render_charts_1080p(reports_dir: Path, out_dir: Path) -> list[str]:
         e1_metrics = ["MICRO AUPRO\n(<0.1% area)", "Strict Pixel\nAUPRO@0.05", "Recall @\n2% FPR", "Image\nAUROC", "Pixel\nDice F1"]
         d224, d518 = evals["dinomaly_L1_224"], evals["dinomaly_L3_518"]
         v224 = [
-            d224["e1_resolution_size_slice"]["by_size_bucket"]["MICRO"]["aupro_030"] * 100,
-            d224["pixel_level_metrics"]["aupro_005"] * 100,
-            d224["image_level_metrics"]["recall_at_fpr_02"] * 100,
-            d224["image_level_metrics"]["image_auroc"] * 100,
-            d224["pixel_level_metrics"]["pixel_dice_f1"] * 100,
+            (d224["e1_resolution_size_slice"]["by_size_bucket"]["MICRO"]["aupro_030"] or 0.0) * 100,
+            (d224["pixel_level_metrics"]["aupro_005"] or 0.0) * 100,
+            (d224["image_level_metrics"]["recall_at_fpr_02"] or 0.0) * 100,
+            (d224["image_level_metrics"]["image_auroc"] or 0.0) * 100,
+            (d224["pixel_level_metrics"]["pixel_dice_f1"] or 0.0) * 100,
         ]
         v518 = [
-            d518["e1_resolution_size_slice"]["by_size_bucket"]["MICRO"]["aupro_030"] * 100,
-            d518["pixel_level_metrics"]["aupro_005"] * 100,
-            d518["image_level_metrics"]["recall_at_fpr_02"] * 100,
-            d518["image_level_metrics"]["image_auroc"] * 100,
-            d518["pixel_level_metrics"]["pixel_dice_f1"] * 100,
+            (d518["e1_resolution_size_slice"]["by_size_bucket"]["MICRO"]["aupro_030"] or 0.0) * 100,
+            (d518["pixel_level_metrics"]["aupro_005"] or 0.0) * 100,
+            (d518["image_level_metrics"]["recall_at_fpr_02"] or 0.0) * 100,
+            (d518["image_level_metrics"]["image_auroc"] or 0.0) * 100,
+            (d518["pixel_level_metrics"]["pixel_dice_f1"] or 0.0) * 100,
         ]
         x = np.arange(len(e1_metrics))
         w_bar = 0.36
