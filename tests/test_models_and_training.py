@@ -24,7 +24,7 @@ from industrial_aoi.training.engine import (
     train_stage2_classifier,
     train_unetpp_closedset,
 )
-from tests.test_schemas_and_audit import create_synthetic_visa_fixture
+from .helpers import create_synthetic_visa_fixture
 
 
 def test_dinomaly_patch14_resolution_ladder_shapes_and_loss():

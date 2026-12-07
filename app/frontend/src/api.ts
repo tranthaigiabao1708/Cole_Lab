@@ -6,26 +6,27 @@ import type {
   VideoEntry,
 } from './types';
 
+// Use relative URLs (no leading slash) so UI works on both localhost:8000/ and Jupyter Server Proxy /proxy/8000/
 export async function fetchHealth(): Promise<HealthStatus> {
-  const res = await fetch('/api/health');
+  const res = await fetch('api/health');
   if (!res.ok) throw new Error(`Health check failed: ${res.status}`);
   return res.json();
 }
 
 export async function fetchCheckpoints(): Promise<CheckpointMeta[]> {
-  const res = await fetch('/api/checkpoints');
+  const res = await fetch('api/checkpoints');
   if (!res.ok) throw new Error(`Failed loading checkpoints: ${res.status}`);
   return res.json();
 }
 
 export async function fetchVideos(): Promise<VideoEntry[]> {
-  const res = await fetch('/api/videos');
+  const res = await fetch('api/videos');
   if (!res.ok) throw new Error(`Failed loading videos: ${res.status}`);
   return res.json();
 }
 
 export function frameImageUrl(videoId: string, frameIndex: number): string {
-  return `/api/video/${encodeURIComponent(videoId)}/frame/${frameIndex}`;
+  return `api/video/${encodeURIComponent(videoId)}/frame/${frameIndex}`;
 }
 
 export async function inferFrame(payload: {
@@ -36,7 +37,7 @@ export async function inferFrame(payload: {
   threshold_override?: number | null;
   include_heatmap?: boolean;
 }): Promise<InferFrameResponse> {
-  const res = await fetch('/api/infer/frame', {
+  const res = await fetch('api/infer/frame', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -52,7 +53,7 @@ export async function compareFrame(payload: {
   video_id: string;
   frame_index: number;
 }): Promise<CompareFrameResponse> {
-  const res = await fetch('/api/infer/compare', {
+  const res = await fetch('api/infer/compare', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -67,7 +68,7 @@ export async function exportVideoReport(payload: {
   video_id: string;
   threshold_override?: number | null;
 }): Promise<{ export_id: string; frames_processed: number; files: { csv: string; json: string; video: string } }> {
-  const res = await fetch('/api/export', {
+  const res = await fetch('api/export', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

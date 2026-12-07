@@ -15,6 +15,7 @@ import torch
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -315,9 +316,9 @@ def export_full_video_run(req: ExportVideoRequest) -> dict[str, Any]:
         "export_id": export_id,
         "frames_processed": len(results),
         "files": {
-            "csv": f"/api/export/{export_id}/inspection_report.csv",
-            "json": f"/api/export/{export_id}/inspection_log.json",
-            "video": f"/api/export/{export_id}/annotated_inspection.mp4",
+            "csv": f"api/export/{export_id}/inspection_report.csv",
+            "json": f"api/export/{export_id}/inspection_log.json",
+            "video": f"api/export/{export_id}/annotated_inspection.mp4",
         },
     }
 
@@ -330,3 +331,9 @@ def download_export_file(export_id: str, filename: str) -> FileResponse:
     if not path.exists():
         raise HTTPException(status_code=404, detail="Export artifact not found")
     return FileResponse(path, filename=filename)
+
+
+# Serve pre-built minimalist Industrial AOI Viewer SPA directly from FastAPI (zero Node.js required on Web Lab!)
+_STATIC_UI_DIR = Path(__file__).resolve().parent / "static"
+if _STATIC_UI_DIR.exists() and (_STATIC_UI_DIR / "index.html").exists():
+    app.mount("/", StaticFiles(directory=str(_STATIC_UI_DIR), html=True), name="aoi_viewer_ui")

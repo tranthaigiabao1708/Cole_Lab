@@ -16,7 +16,7 @@ from industrial_aoi.data.datasets import VisAOpenSetDataset
 from industrial_aoi.models.dinomaly import DinomalyModel
 from industrial_aoi.training.engine import train_dinomaly
 from industrial_aoi.video.conveyor_generator import generate_controlled_conveyor_video
-from tests.test_schemas_and_audit import create_synthetic_visa_fixture
+from .helpers import create_synthetic_visa_fixture
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -170,5 +170,5 @@ def test_fastapi_aoi_viewer_endpoints_end_to_end(tmp_path: Path, monkeypatch):
         json={"run_id": "dinomaly_left", "video_id": "controlled_conveyor_24units"},
     )
     assert r_exp.status_code == 200
-    csv_url = r_exp.json()["files"]["csv"]
+    csv_url = "/" + r_exp.json()["files"]["csv"].lstrip("/")
     assert client.get(csv_url).status_code == 200

@@ -27,7 +27,7 @@ from industrial_aoi.training.engine import train_dinomaly
 from industrial_aoi.video.conveyor_generator import generate_controlled_conveyor_video
 from industrial_aoi.video.inference_engine import AOIVideoInferenceEngine
 from industrial_aoi.video.rle import decode_rle, encode_rle
-from tests.test_schemas_and_audit import create_synthetic_visa_fixture
+from .helpers import create_synthetic_visa_fixture
 
 
 def test_rle_exact_roundtrip():
