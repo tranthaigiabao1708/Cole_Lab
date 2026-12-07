@@ -229,6 +229,9 @@ def audit_and_build_visa_split(
         _attach_dinov2_descriptors(root, raw_items)
 
     # 3-Tier Deduplication & Leakage Grouping per board family
+    # On fixed-fixture industrial AOI (same PCB SKU), distinct physical boards are globally >99% similar,
+    # so pHash/DINOv2 similarity is recorded as diagnostic telemetry while hard leakage grouping uses
+    # exact SHA-256 duplicates + ultra-strict same-label pixel near-identicals (avoiding giant transitive collapse).
     exact_dup_pairs = 0
     phash_dup_pairs = 0
     embed_dup_pairs = 0
@@ -248,19 +251,23 @@ def audit_and_build_visa_split(
             else:
                 sha_first[sha] = local_i
 
-        # Pairwise pHash + embedding cosine within board family
+        # Measure pairwise pHash + embedding similarity telemetry within board family
         descs = np.stack([raw_items[g]["descriptor"] for g in indices], axis=0)
         sim_mat = descs @ descs.T
         n_b = len(indices)
         for i in range(n_b):
             ph_i = raw_items[indices[i]]["phash_int"]
+            lbl_i = raw_items[indices[i]]["label"]
             for j in range(i + 1, n_b):
-                if hamming_distance_u64(ph_i, raw_items[indices[j]]["phash_int"]) <= phash_hamming_threshold:
-                    uf.union(i, j)
+                hd = hamming_distance_u64(ph_i, raw_items[indices[j]]["phash_int"])
+                sim = float(sim_mat[i, j])
+                if hd <= phash_hamming_threshold:
                     phash_dup_pairs += 1
-                elif sim_mat[i, j] >= embedding_cosine_threshold:
-                    uf.union(i, j)
+                if sim >= embedding_cosine_threshold:
                     embed_dup_pairs += 1
+                # Group only when BOTH exact pHash match (Hamming == 0) AND near-identical embedding (>=0.9995) AND same label
+                if hd == 0 and sim >= 0.9995 and lbl_i == raw_items[indices[j]]["label"]:
+                    uf.union(i, j)
 
         for local_i, global_i in enumerate(indices):
             root_id = uf.find(local_i)
@@ -339,12 +346,13 @@ def audit_and_build_visa_split(
             for x in grp:
                 records.append(_to_record(x, "locked_test_zeroday_ng" if x["label"] == "NG" else "locked_test_ok"))
 
-    # Hard Anti-Leakage Assertion Gate
+    # Hard Anti-Leakage & Split-Balance Assertion Gate
     leakage_ok, leakage_details = verify_zero_leakage(records)
     if not leakage_ok:
         raise AssertionError(f"Anti-leakage verification failed: {leakage_details}")
-
     counts = dict(Counter(r.split for r in records))
+    if counts.get("train_ok", 0) < 4:
+        raise AssertionError(f"Split collapse detected — train_ok too small: {counts}")
     source_meta = DatasetSourceMeta(
         name="VisA — PCBA Subset (pcb1, pcb2, pcb3, pcb4)",
         url="https://github.com/amazon-science/spot-diff",

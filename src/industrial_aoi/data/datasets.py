@@ -283,8 +283,11 @@ class Stage2ROIDataset(Dataset):
         self.augment = augment
 
         ng_recs = [s for s in manifest.samples if s.split in splits and s.label == "NG" and s.mask_relpath]
+        def _canonical_defect(raw_lbl: str) -> str:
+            return raw_lbl.split(",")[0].strip().lower() or "anomaly"
+
         if class_to_idx is None:
-            unique_classes = sorted({s.defect_type for s in ng_recs})
+            unique_classes = sorted({_canonical_defect(s.defect_type) for s in ng_recs})
             self.class_to_idx = {c: i for i, c in enumerate(unique_classes)}
         else:
             self.class_to_idx = dict(class_to_idx)
@@ -292,9 +295,10 @@ class Stage2ROIDataset(Dataset):
 
         self.roi_entries: list[tuple[SplitSampleRecord, tuple[int, int, int, int], int]] = []
         for rec in ng_recs:
-            if rec.defect_type not in self.class_to_idx:
+            cname = _canonical_defect(rec.defect_type)
+            if cname not in self.class_to_idx:
                 continue
-            cls_id = self.class_to_idx[rec.defect_type]
+            cls_id = self.class_to_idx[cname]
             with Image.open(self.root / rec.mask_relpath) as pm:
                 m = (np.array(pm.convert("L")) > 0).astype(np.uint8)
             n_comp, _, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
