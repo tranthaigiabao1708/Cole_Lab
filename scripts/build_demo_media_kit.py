@@ -504,26 +504,32 @@ def render_charts_1080p(reports_dir: Path, out_dir: Path) -> list[str]:
         c_inf1 = next((r for r in cpu_bm["results"]["inference"] if r.get("batch_size") == 1), None)
 
         if g_518_bf16 and c_518_fp32 and g_inf1 and c_inf1:
+            cpu_cores = int(cpu_bm["host_hardware"].get("cpu_physical_cores") or 1)
+            cpu_tier = str(cpu_bm["results"].get("tier_label") or "cpu_only")
+            cpu_tag = "Personal CPU" if "personal" in cpu_tier.lower() or "laptop" in cpu_tier.lower() else "Server CPU"
+            gpu_name = str(gpu_bm["host_hardware"].get("gpu_name") or "Web Lab GPU")
+            gpu_vram_gb = round(float(gpu_bm["host_hardware"].get("vram_total_mib") or 24576) / 1024.0)
+
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(19.2, 10.8), dpi=100, facecolor=BG_MAIN)
             fig.suptitle(
-                "WEB LAB GPU BENCHMARK (REAL MEASURED) — NVIDIA RTX PRO 4000 BLACKWELL (24 GB) vs 24-CORE CPU",
+                f"WEB LAB GPU BENCHMARK (REAL MEASURED) — {gpu_name.upper()} ({gpu_vram_gb} GB) vs {cpu_cores}-CORE {cpu_tag.upper()}",
                 color=TXT_PRI,
-                fontsize=20,
+                fontsize=18,
                 fontweight="bold",
                 y=0.95,
             )
 
             # Left: Training throughput (img/s) at 518x518
-            labels_tr = ["CPU 24-Core\n(FP32, BS=8)"]
+            labels_tr = [f"{cpu_tag} {cpu_cores}-Core\n(FP32, BS={c_518_fp32.get('batch_size', 8)})"]
             vals_tr = [c_518_fp32["images_per_sec"]]
             cols_tr = ["#64748B"]
             notes_tr = [f"{c_518_fp32['images_per_sec']:.2f} img/s\n({c_518_fp32['estimated_epoch_time_s']/60:.1f} min/epoch)"]
             if g_518_fp32:
-                labels_tr.append("RTX PRO 4000\n(FP32, BS=16)")
+                labels_tr.append(f"RTX PRO 4000\n(FP32, BS={g_518_fp32.get('batch_size', 16)})")
                 vals_tr.append(g_518_fp32["images_per_sec"])
                 cols_tr.append("#2563EB")
                 notes_tr.append(f"{g_518_fp32['images_per_sec']:.2f} img/s\n({g_518_fp32['estimated_epoch_time_s']/60:.1f} min/epoch)")
-            labels_tr.append("RTX PRO 4000\n(BF16 AMP, BS=16)")
+            labels_tr.append(f"RTX PRO 4000\n(BF16 AMP, BS={g_518_bf16.get('batch_size', 16)})")
             vals_tr.append(g_518_bf16["images_per_sec"])
             cols_tr.append(COL_PASS)
             sp_tr = g_518_bf16["images_per_sec"] / max(1e-6, c_518_fp32["images_per_sec"])
@@ -533,13 +539,13 @@ def render_charts_1080p(reports_dir: Path, out_dir: Path) -> list[str]:
             _style_dark_ax(ax1)
             ax1.set_title("Training Throughput — Dinomaly DINOv2-ViT-B/14 @ 518x518", color=TXT_PRI, fontsize=15, pad=16)
             ax1.set_xlabel("Images / sec (Higher is Better)", color=TXT_MUT, fontsize=12)
-            ax1.set_xlim(0, max(vals_tr) * 1.38)
+            ax1.set_xlim(0, max(vals_tr) * 1.42)
             for b, txt in zip(bars1, notes_tr):
                 ax1.text(b.get_width() + max(vals_tr) * 0.02, b.get_y() + b.get_height() / 2, txt, va="center", color=TXT_PRI, fontsize=12, fontweight="bold")
 
             # Right: Video Inference FPS (Batch=1)
             sp_inf = g_inf1["fps"] / max(1e-6, c_inf1["fps"])
-            labels_inf = ["CPU 24-Core\n(FP32, BS=1)", "RTX PRO 4000\n(BF16, BS=1)"]
+            labels_inf = [f"{cpu_tag} {cpu_cores}-Core\n(FP32, BS=1)", "RTX PRO 4000\n(BF16, BS=1)"]
             vals_inf = [c_inf1["fps"], g_inf1["fps"]]
             cols_inf = ["#64748B", COL_BLUE]
             notes_inf = [
@@ -552,11 +558,11 @@ def render_charts_1080p(reports_dir: Path, out_dir: Path) -> list[str]:
             ax2.legend(facecolor=BG_MAIN, edgecolor=BORDER, labelcolor=TXT_PRI, fontsize=11, loc="lower right")
             ax2.set_title("Live Video Inference Throughput @ 518x518 (Batch=1)", color=TXT_PRI, fontsize=15, pad=16)
             ax2.set_xlabel("Frames / sec (Higher is Better)", color=TXT_MUT, fontsize=12)
-            ax2.set_xlim(0, max(vals_inf) * 1.38)
+            ax2.set_xlim(0, max(vals_inf) * 1.42)
             for b, txt in zip(bars2, notes_inf):
                 ax2.text(b.get_width() + max(vals_inf) * 0.02, b.get_y() + b.get_height() / 2, txt, va="center", color=TXT_PRI, fontsize=12, fontweight="bold")
 
-            fig.text(0.5, 0.03, f"Measured on {gpu_bm['host_hardware']['gpu_name']} (PyTorch {gpu_bm['host_hardware']['torch_version']}) vs {cpu_bm['host_hardware']['cpu_physical_cores']}-Core CPU | Fair Full-Core Config, Warmup + CUDA Sync", ha="center", color=TXT_MUT, fontsize=11)
+            fig.text(0.5, 0.03, f"Measured on {gpu_name} (PyTorch {gpu_bm['host_hardware']['torch_version']}) vs {cpu_cores}-Core {cpu_tag} ({cpu_tier}) | Fair Full-Core Config, Warmup + CUDA Sync", ha="center", color=TXT_MUT, fontsize=11)
             plt.tight_layout(rect=[0.02, 0.06, 0.98, 0.90])
             p1 = out_dir / "chart_1_speedup_gpu_vs_cpu.png"
             fig.savefig(p1, facecolor=BG_MAIN)
@@ -580,16 +586,16 @@ def render_charts_1080p(reports_dir: Path, out_dir: Path) -> list[str]:
             cols = [COL_FAIL if v > 8.0 else COL_BLUE for v in vals]
             bars = ax.barh(lbls, vals, color=cols, height=0.55)
             _style_dark_ax(ax)
-            ax.axvline(8.0, color=COL_FAIL, linestyle="--", linewidth=2.5, label="8 GB Consumer Laptop GPU Ceiling (OOM Threshold)")
-            ax.axvline(16.0, color=COL_WARN, linestyle="--", linewidth=2.0, label="16 GB Mid-Tier GPU Ceiling")
-            ax.axvline(24.0, color=COL_PASS, linestyle="-", linewidth=2.5, label="24 GB Web Lab RTX PRO 4000 Blackwell Capacity")
-            ax.legend(facecolor=BG_MAIN, edgecolor=BORDER, labelcolor=TXT_PRI, fontsize=12, loc="lower right")
+            ax.axvline(8.0, color=COL_FAIL, linestyle="--", linewidth=2.5, label="8 GB Physical VRAM Ref (Consumer Laptop GPU Spec — OOM Ceiling)")
+            ax.axvline(16.0, color=COL_WARN, linestyle="--", linewidth=2.0, label="16 GB Physical VRAM Ref (Mid-Tier GPU Spec)")
+            ax.axvline(24.0, color=COL_PASS, linestyle="-", linewidth=2.5, label="24 GB Web Lab RTX PRO 4000 Blackwell (Measured 24,467 MiB)")
+            ax.legend(facecolor=BG_MAIN, edgecolor=BORDER, labelcolor=TXT_PRI, fontsize=11, loc="lower right")
             ax.set_xlabel("Measured Peak VRAM (GiB)", color=TXT_MUT, fontsize=13)
-            ax.set_xlim(0, 26.5)
+            ax.set_xlim(0, 27.5)
             for b, v in zip(bars, vals):
-                tag = "  [EXCEEDS 8 GB LAPTOP]" if v > 8.0 else ""
+                tag = "  [EXCEEDS 8 GB VRAM]" if v > 8.0 else ""
                 ax.text(b.get_width() + 0.3, b.get_y() + b.get_height() / 2, f"{v:.2f} GiB{tag}", va="center", color=TXT_PRI, fontsize=12, fontweight="bold")
-            fig.text(0.5, 0.03, "Measured Peak VRAM via pynvml & torch.cuda.max_memory_allocated on NVIDIA RTX PRO 4000 Blackwell (24,467 MiB)", ha="center", color=TXT_MUT, fontsize=11)
+            fig.text(0.5, 0.03, "Bars: Measured Peak VRAM via pynvml & torch.cuda.max_memory_allocated on RTX PRO 4000 Blackwell | Vertical Lines: Physical VRAM Capacity Reference (NVIDIA Spec)", ha="center", color=TXT_MUT, fontsize=11)
             plt.tight_layout(rect=[0.02, 0.06, 0.98, 0.90])
             p2 = out_dir / "chart_2_vram_wall_24gb.png"
             fig.savefig(p2, facecolor=BG_MAIN)
@@ -658,7 +664,7 @@ def render_charts_1080p(reports_dir: Path, out_dir: Path) -> list[str]:
 
         bars_e2 = ax2.barh(e2_lbls, e2_rec, color=e2_cols, height=0.50)
         _style_dark_ax(ax2)
-        ax2.set_xlim(0, 128)
+        ax2.set_xlim(0, 148)
         ax2.set_xlabel("Zero-Day Unseen Defect Recall (%)", color=TXT_MUT, fontsize=12)
         ax2.set_title("E2 — Zero-Day Defect Catch Rate (189 Unseen Class Boards)", color=TXT_PRI, fontsize=15, pad=14)
         for b, rec, fnc in zip(bars_e2, e2_rec, e2_fn):

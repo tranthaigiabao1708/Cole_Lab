@@ -12,6 +12,8 @@ datasets/
 artifacts/checkpoints/
 artifacts/runs/
 artifacts/videos/*.mp4
+artifacts/media_kit/
+artifacts/media_kit_*/
 artifacts/exports/
 *.pt
 *.pth
